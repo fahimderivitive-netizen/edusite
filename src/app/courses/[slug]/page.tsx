@@ -10,7 +10,22 @@ import { fmt, money, pick } from '@/lib/i18n/dict';
 import { sslConfigured } from '@/lib/sslcommerz';
 import { startPayment, previewCoupon } from './actions';
 import CheckoutForm from '@/components/course/CheckoutForm';
+import { thumbUrl } from '@/lib/thumb';
+import type { Metadata } from 'next';
 export const instant = false
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  await connection();
+  const { slug } = await params;
+  const { lang } = await getT();
+  const supabase = await createClient();
+  const { data: c } = await supabase.from('courses').select('title, title_bn, description, description_bn, thumbnail_path').eq('slug', slug).eq('published', true).maybeSingle();
+  if (!c) return {};
+  const title = pick(lang, c.title, c.title_bn);
+  const description = (pick(lang, c.description, c.description_bn) ?? '').slice(0, 160) || undefined;
+  const images = c.thumbnail_path ? [thumbUrl(c.thumbnail_path)] : undefined;
+  return { title, description, alternates: { canonical: `/courses/${slug}` }, openGraph: { title, description, images }, twitter: { card: 'summary_large_image', title, description, images } };
+}
 export default async function CoursePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ pay?: string; coupon?: string }> }) {
   await connection();
   const { slug } = await params;
