@@ -20,12 +20,12 @@ await db.exec(`
   grant execute on function storage.foldername(text) to anon, authenticated;
 `);
 
-for (const f of ['schema.sql', 'policies.sql', 'phase1.sql', 'phase2.sql', 'phase3.sql', 'phase4.sql', 'phase5.sql', 'phase6.sql', 'phase7.sql', 'phase8.sql', 'phase9.sql', 'phase10.sql']) {
+for (const f of ['schema.sql', 'policies.sql', 'phase1.sql', 'phase2.sql', 'phase3.sql', 'phase4.sql', 'phase5.sql', 'phase6.sql', 'phase7.sql', 'phase8.sql', 'phase9.sql', 'phase10.sql', 'phase11.sql']) {
   try { await db.exec(sql(f)); console.log('loaded', f); }
   catch (e) { console.log('FAILED to load', f, '->', e.message); process.exit(1); }
 }
 // second pass proves idempotency
-for (const f of ['phase1.sql', 'phase2.sql', 'phase3.sql', 'phase4.sql', 'phase5.sql', 'phase6.sql', 'phase7.sql', 'phase8.sql', 'phase9.sql', 'phase10.sql']) {
+for (const f of ['phase1.sql', 'phase2.sql', 'phase3.sql', 'phase4.sql', 'phase5.sql', 'phase6.sql', 'phase7.sql', 'phase8.sql', 'phase9.sql', 'phase10.sql', 'phase11.sql']) {
   try { await db.exec(sql(f)); } catch (e) { console.log('NOT IDEMPOTENT', f, '->', e.message); }
 }
 console.log('re-ran phases 1-6 (idempotency check) done');
@@ -186,6 +186,16 @@ await t('service_role can redeem; counted once even if called twice', async () =
 await db.exec('reset role');
 await as('admin');
 await t('a coupon with redemptions cannot be deleted', () => q(`delete from coupons where id=$1`, [cp]), 'err');
+await as('s1');
+
+console.log('\n--- course page (phase 11) ---');
+await as(null);
+await t('anyone can read the student count of a published course', async () => { await db.exec('reset role'); await db.exec('set role anon'); await q(`select course_student_count($1)`, [course]); });
+await as('s1');
+await t('student cannot edit course page fields', async () => { const r = await db.query(`update courses set outcomes='x' where id=$1 returning id`, [course]); if (r.rows.length) throw new Error('updated'); });
+await as('admin');
+await t('admin can set course page fields', () => q(`update courses set outcomes='a', faq='Q?\nA' where id=$1`, [course]));
+await t('too-long text is rejected', () => q(`update courses set instructor_bio=$1 where id=$2`, ['x'.repeat(1600), course]), 'err');
 await as('s1');
 
 console.log('\n--- server key (phase 8) ---');

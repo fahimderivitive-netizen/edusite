@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BookOpen, CheckCircle2, ChevronDown, Lock, PlayCircle, UserRound } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronDown, Lock, PlayCircle, UserRound, Users } from 'lucide-react';
 import { CourseThumb, discountPct } from '@/components/course/CourseCard';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -11,8 +11,11 @@ import { sslConfigured } from '@/lib/sslcommerz';
 import { startPayment, previewCoupon } from './actions';
 import CheckoutForm from '@/components/course/CheckoutForm';
 import { thumbUrl } from '@/lib/thumb';
+import { parseYouTubeId } from '@/lib/youtube';
 import type { Metadata } from 'next';
 export const instant = false
+const lines = (v?: string | null) => (v ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+const faqs = (v?: string | null) => (v ?? '').split(/\n\s*\n/).map((b) => b.trim().split('\n')).filter((b) => b[0]).map(([q, ...a]) => ({ q, a: a.join('\n').trim() }));
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   await connection();
@@ -35,7 +38,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
 
   const { data: course } = await supabase
     .from('courses')
-    .select('id, title, title_bn, description, description_bn, price, category, thumbnail_path, instructor_name, original_price')
+    .select('id, title, title_bn, description, description_bn, price, category, thumbnail_path, instructor_name, original_price, outcomes, outcomes_bn, requirements, requirements_bn, instructor_bio, instructor_bio_bn, faq, faq_bn, trailer_url')
     .eq('slug', slug)
     .eq('published', true)
     .maybeSingle();
@@ -52,6 +55,12 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
       : null,
   ]);
   const enrolled = !!enrollment?.data;
+  const { data: students } = await supabase.rpc('course_student_count', { p_course: course.id });
+  const outcomes = lines(pick(lang, course.outcomes, course.outcomes_bn));
+  const reqs = lines(pick(lang, course.requirements, course.requirements_bn));
+  const bio = pick(lang, course.instructor_bio, course.instructor_bio_bn);
+  const faq = faqs(pick(lang, course.faq, course.faq_bn));
+  const trailer = parseYouTubeId(course.trailer_url);
 
   async function enroll() {
     'use server';
@@ -90,6 +99,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
             <div className="mt-6 flex items-center gap-4 text-sm text-zinc-400">
               <span className="inline-flex items-center gap-1.5"><BookOpen size={16} /> {fmt(t.course.modules, modules.length, lang)}</span>
               <span className="inline-flex items-center gap-1.5"><PlayCircle size={16} /> {fmt(t.course.lessons, modules.reduce((n, m) => n + m.lessons.length, 0), lang)}</span>
+              {(students ?? 0) >= 10 && <span className="inline-flex items-center gap-1.5"><Users size={16} /> {fmt(t.course.students, students, lang)}</span>}
             </div>
           </div>
 
@@ -132,6 +142,31 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         </div>
       </section>
 
+      {(outcomes.length > 0 || reqs.length > 0 || trailer) && (
+        <section className="mx-auto grid max-w-6xl gap-10 px-4 pt-12 lg:grid-cols-2">
+          {outcomes.length > 0 && (
+            <div>
+              <h2 className="mb-4 text-2xl">{t.course.outcomes}</h2>
+              <ul className="space-y-2.5">{outcomes.map((o, i) => <li key={i} className="flex gap-3 text-zinc-300"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" /> {o}</li>)}</ul>
+            </div>
+          )}
+          {reqs.length > 0 && (
+            <div>
+              <h2 className="mb-4 text-2xl">{t.course.requirements}</h2>
+              <ul className="list-disc space-y-2 pl-5 text-zinc-300">{reqs.map((o, i) => <li key={i}>{o}</li>)}</ul>
+            </div>
+          )}
+          {trailer && (
+            <div className="lg:col-span-2">
+              <h2 className="mb-4 text-2xl">{t.course.trailer}</h2>
+              <div className="aspect-video max-w-3xl overflow-hidden rounded-xl border border-white/10 bg-black">
+                <iframe src={`https://www.youtube-nocookie.com/embed/${trailer}`} title={t.course.trailer} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full" />
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="mx-auto max-w-6xl px-4 py-12">
         <h2 className="mb-6 text-2xl">{t.course.curriculum}</h2>
         <div className="space-y-4">
@@ -166,6 +201,31 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
           ))}
         </div>
       </section>
+
+      {(bio || faq.length > 0) && (
+        <section className="mx-auto max-w-6xl space-y-10 px-4 pb-16">
+          {bio && (
+            <div>
+              <h2 className="mb-4 text-2xl">{t.course.aboutInstructor}</h2>
+              <p className="font-medium text-zinc-100">{course.instructor_name}</p>
+              <p className="mt-2 max-w-3xl whitespace-pre-line leading-relaxed text-zinc-400">{bio}</p>
+            </div>
+          )}
+          {faq.length > 0 && (
+            <div>
+              <h2 className="mb-4 text-2xl">{t.course.faq}</h2>
+              <div className="space-y-3">
+                {faq.map((f, i) => (
+                  <details key={i} className="group rounded-xl border border-white/10 bg-[#111113]">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium [&::-webkit-details-marker]:hidden">{f.q}<ChevronDown size={16} className="shrink-0 text-zinc-500 transition group-open:rotate-180" /></summary>
+                    <p className="whitespace-pre-line border-t border-white/10 px-5 py-4 text-zinc-400">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

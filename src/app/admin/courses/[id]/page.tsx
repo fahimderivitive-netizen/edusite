@@ -55,6 +55,15 @@ export default async function EditCourse({ params }: { params: Promise<{ id: str
         <Field label="Category"><input name="category" defaultValue={c.category ?? ''} className={input} /></Field>
         <Field label="Instructor name (shown on the card)"><input name="instructor_name" maxLength={80} defaultValue={c.instructor_name ?? ''} placeholder="e.g. Fahim" className={input} /></Field>
         <Field label="Original price (BDT, optional: shows a crossed-out price and % off)"><input name="original_price" type="number" min="0" defaultValue={c.original_price ?? ''} placeholder="e.g. 999" className={input} /></Field>
+        <Field label="Outcomes, English (one per line)"><textarea name="outcomes" rows={4} defaultValue={c.outcomes ?? ''} className={input} /></Field>
+        <Field label="Outcomes, বাংলা (one per line)"><textarea name="outcomes_bn" rows={4} defaultValue={c.outcomes_bn ?? ''} className={input} /></Field>
+        <Field label="Requirements, English (one per line)"><textarea name="requirements" rows={3} defaultValue={c.requirements ?? ''} className={input} /></Field>
+        <Field label="Requirements, বাংলা (one per line)"><textarea name="requirements_bn" rows={3} defaultValue={c.requirements_bn ?? ''} className={input} /></Field>
+        <Field label="Instructor bio, English"><textarea name="instructor_bio" rows={3} maxLength={1500} defaultValue={c.instructor_bio ?? ''} className={input} /></Field>
+        <Field label="Instructor bio, বাংলা"><textarea name="instructor_bio_bn" rows={3} maxLength={1500} defaultValue={c.instructor_bio_bn ?? ''} className={input} /></Field>
+        <Field label="FAQ, English (question on the first line, answer below it; blank line between questions)"><textarea name="faq" rows={6} defaultValue={c.faq ?? ''} className={input} /></Field>
+        <Field label="FAQ, বাংলা (same format)"><textarea name="faq_bn" rows={6} defaultValue={c.faq_bn ?? ''} className={input} /></Field>
+        <div className="sm:col-span-2"><Field label="Trailer (YouTube link, optional)"><input name="trailer_url" maxLength={200} defaultValue={c.trailer_url ?? ''} placeholder="https://youtu.be/…" className={input} /></Field></div>
         <div className="sm:col-span-2">
           <Field label="Course picture (16:9, e.g. 1280×720, PNG/JPG/WebP, max 2 MB)">
             <input name="thumbnail" type="file" accept="image/png,image/jpeg,image/webp" className={input} />

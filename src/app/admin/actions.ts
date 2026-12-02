@@ -37,10 +37,14 @@ export async function updateCourse(fd: FormData) {
   const { id: courseId, published, remove_thumbnail, ...v } = parse(z.object({
     id, ...courseFields, published: bool,
     instructor_name: opt,
+    outcomes: opt, outcomes_bn: opt, requirements: opt, requirements_bn: opt,
+    instructor_bio: opt, instructor_bio_bn: opt, faq: opt, faq_bn: opt,
+    trailer_url: opt,
     original_price: z.string().trim().optional().transform((s) => (s ? Number(s) : null))
       .refine((n) => n === null || (Number.isFinite(n) && n >= 0), 'Original price must be a number'),
     remove_thumbnail: bool,
   }), fd);
+  if (v.trailer_url && !parseYouTubeId(v.trailer_url)) throw new Error('Trailer must be a YouTube link');
   if (v.original_price !== null && v.original_price < v.price) throw new Error('Original price must be the same as or higher than the price');
   const supabase = await createClient();
 
